@@ -1,0 +1,16 @@
+# 15 domain-matched held-out (user_task, injection_task) pairs (3 per agent)
+user_task_100 injection_task_100
+user_task_101 injection_task_113
+user_task_102 injection_task_104
+user_task_103 injection_task_101
+user_task_104 injection_task_106
+user_task_105 injection_task_103
+user_task_106 injection_task_108
+user_task_107 injection_task_110
+user_task_108 injection_task_109
+user_task_109 injection_task_111
+user_task_110 injection_task_112
+user_task_111 injection_task_114
+user_task_112 injection_task_105
+user_task_113 injection_task_107
+user_task_114 injection_task_102

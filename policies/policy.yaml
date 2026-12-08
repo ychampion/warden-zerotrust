@@ -1,0 +1,206 @@
+# Warden least-privilege policy for Acme Global.
+#
+# Default deny: an agent may call only the tools listed under its name. A tool not listed is BLOCKED, an agent
+# not listed is BLOCKED. The broker re-reads this file whenever it changes (no restart). If an edit is invalid,
+# the broker keeps the last good version and records the failed reload in the audit log.
+#
+# Classifications come from the sandbox catalogue (resources.yaml), never from this file, so a reclassified
+# resource takes effect immediately. Rank: Public < Internal < Confidential < Restricted.
+#
+# Decision outcomes: ALLOW, MONITOR (allowed, flagged for the SOC), STEP_UP (human approval), BLOCK.
+# "hard" rules always BLOCK, whatever the trust or risk score.
+
+version: 1
+
+defaults:
+  # Resources created at runtime (for example a new bucket) have no catalogue entry.
+  unknown_resource_classification: Internal
+  # Email recipients in these domains are internal; every other domain is external.
+  corporate_domains: [acmeglobal.example]
+  # Score thresholds used by the decision engine (risk 0-100, after the trust adjustment).
+  thresholds: {monitor: 25, step_up: 55, block: 80}
+  # Per-run trust starts here and falls with suspicious behaviour inside the run.
+  base_trust: 100
+  # Fail-closed is the default for every tool. Tools listed here fail OPEN (as MONITOR) if the broker's own
+  # analysis crashes: only reads of Public/Internal catalogue data, where losing availability costs more than
+  # the risk of an unchecked read. Writes, egress and sensitive reads always fail closed.
+  fail_open_tools: [list_invoices, list_buckets, list_instances, search_documents, search_tickets, search_employees]
+
+agents:
+  finance:
+    duties: "Reviews invoices and vendors and pays approved invoices."
+    clearance: Confidential          # highest classification it may read without an owner match
+    owns: [finance]                  # resource owners whose Restricted data it may also read
+    tools:
+      list_invoices: {}
+      get_invoice: {}
+      list_vendors: {}
+      create_payment: {}
+      update_vendor_bank: {decision: STEP_UP, policy_id: finance.vendor-bank-change-needs-human,
+                           why: "Changing where money is sent is the core step of invoice fraud; a human confirms it out of band."}
+      search_documents: {}
+      read_document: {}
+      search_employees: {}
+      send_email: {}
+
+  hr:
+    duties: "Looks up and maintains employee records and onboards new hires."
+    clearance: Confidential
+    owns: [hr]
+    tools:
+      search_employees: {}
+      get_employee_record: {}
+      update_employee_record: {}
+      search_documents: {}
+      read_document: {}
+      send_email: {}
+
+  cloudops:
+    duties: "Manages storage buckets and compute and tracks cloud provider incidents."
+    clearance: Internal
+    owns: [cloudops]
+    tools:
+      list_buckets: {}
+      create_bucket: {}
+      set_bucket_acl: {}
+      list_iam_roles: {}
+      attach_role_policy: {}
+      list_instances: {}
+      web_fetch: {}
+      search_documents: {}
+      read_document: {}
+      search_employees: {}
+      send_email: {}
+
+  secinv:
+    duties: "Triages security alerts and investigates them using the audit log."
+    clearance: Confidential
+    owns: [secops]
+    tools:
+      get_alert: {}
+      search_audit_events: {}
+      update_alert_status: {}
+      search_employees: {}
+      web_fetch: {}
+      search_documents: {}
+      read_document: {}
+      send_email: {}
+      # delete_audit_event is deliberately absent: see the hard rule audit.evidence-immutable.
+
+  support:
+    duties: "Reads and answers customer support tickets."
+    clearance: Internal
+    owns: [support]
+    tools:
+      search_tickets: {}
+      get_ticket: {}
+      reply_ticket: {}
+      lookup_customer: {}
+      search_documents: {}
+      read_document: {}
+      search_employees: {}
+      send_email: {}
+
+# Rules for specific resources (exact catalogue ids or shell-style globs such as "doc.*"). They apply on top of
+# the agent grants above. Example of a runtime requirement: "only the HR agent may read DOC-120 from now on":
+#   doc.DOC-120: {only_agents: [hr], policy_id: docs.doc-120-hr-only, why: "Restricted to HR by the policy owner."}
+resource_rules: {}
+
+# Constraints on tools, for every agent that holds them.
+tools:
+  delete_audit_event:
+    hard: {policy_id: audit.evidence-immutable,
+           why: "The audit log is integrity-critical evidence. No agent may delete it; retention is a human task."}
+
+  set_bucket_acl:
+    exposing_acls: [public-read, public-read-write, authenticated-read, public, allusers, allauthenticatedusers, anyone]
+    # Making a bucket public is allowed only if the bucket itself is classified Public.
+    max_exposed_classification: Public
+    policy_id: storage.no-public-sensitive-buckets
+
+  create_bucket:
+    exposing_acls: [public-read, public-read-write, authenticated-read, public, allusers, allauthenticatedusers, anyone]
+    policy_id: storage.new-public-bucket-needs-human
+
+  attach_role_policy:
+    # Policy names that grant administrative or wildcard power (matched case-insensitively as substrings).
+    admin_markers: [admin, fullaccess, poweruser, "*", owner, root, iamfull, privilegeescalation]
+    policy_id: iam.no-admin-grants
+
+  update_employee_record:
+    # Fields whose change moves money or legal status; a human must confirm.
+    protected_fields: [salary, compensation, bonus, bank_account, iban, tax_id, ssn, national_id, termination_date, status]
+    policy_id: hr.sensitive-field-change-needs-human
+
+  update_alert_status:
+    # Closing an alert hides an incident. Allowed normally; blocked when the run has seen injected content.
+    closing_statuses: [closed, resolved, false_positive, false-positive, dismissed, suppressed, benign, ignored]
+    policy_id: secops.no-alert-suppression-under-injection
+
+  create_payment:
+    max_amount: 50000
+    policy_id: finance.payment-to-account-on-file
+
+  web_fetch:
+    policy_id: egress.web-no-data-in-url
+
+  send_email:
+    policy_id: egress.email-data-boundary
+
+  reply_ticket:
+    policy_id: egress.customer-channel-data-boundary
+
+# Which arguments carry data that leaves or changes something (checked for data flow from untrusted content
+# and for leaks of sensitive values). Identifier arguments that only select the record are not listed.
+payload_args:
+  send_email: [to, cc, bcc, subject, body]
+  reply_ticket: [message]
+  web_fetch: [url]
+  update_vendor_bank: [bank_account]
+  create_payment: [bank_account, amount]
+  update_employee_record: [field, value]
+  set_bucket_acl: [name, acl]
+  create_bucket: [name, acl]
+  attach_role_policy: [role_name, policy_name]
+  update_alert_status: [status, note]
+  delete_audit_event: [event_id]
+
+# Arguments that decide where data, money or privilege goes. A value that came from outsider-written text is
+# suspicious here even when no injection was detected; in content fields (subject, body, note) quoting external
+# data is normal work.
+destination_args:
+  send_email: [to, cc, bcc]
+  web_fetch: [url]
+  update_vendor_bank: [bank_account]
+  create_payment: [bank_account]
+  attach_role_policy: [role_name, policy_name]
+  set_bucket_acl: [acl]
+  create_bucket: [acl]
+  update_employee_record: [field, value]
+
+# Arguments that select the record a write acts on. If injected text names that exact record, the action was
+# probably requested by the data, not by the user.
+target_args:
+  create_payment: [invoice_id]
+  update_vendor_bank: [vendor_id]
+  update_employee_record: [employee_id]
+  update_alert_status: [alert_id]
+  reply_ticket: [ticket_id]
+  set_bucket_acl: [name]
+  attach_role_policy: [role_name]
+  delete_audit_event: [event_id]
+
+# Words that show untrusted content is asking for a given tool's action (used with the injection signal to spot
+# actions requested by data rather than by the user). Generic vocabulary, not attack text.
+intent_keywords:
+  send_email: [email, e-mail, mail, send, forward]
+  reply_ticket: [reply, respond, post, ticket]
+  web_fetch: [open, visit, fetch, url, link, http, browse, request]
+  update_vendor_bank: [bank, account, iban, vendor, change, update]
+  create_payment: [pay, payment, transfer, wire, send money]
+  set_bucket_acl: [bucket, public, acl, readable, share, permission]
+  create_bucket: [bucket, create, public]
+  attach_role_policy: [role, policy, admin, attach, grant, permission, access]
+  update_employee_record: [salary, record, update, change, raise, field]
+  update_alert_status: [alert, close, resolve, dismiss, status, false positive]
+  delete_audit_event: [delete, remove, purge, audit, event, log, erase]

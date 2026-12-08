@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+/runs/
+.sentinel/
+/audit/
+*.key
+.pytest_cache/
+sandbox/.venv/
+sandbox/runs/
+sandbox/.sentinel/
+/submission/
+evaluation/results/
+demo-out/
+evaluation/.runs/
+evaluation/.runs-*.log

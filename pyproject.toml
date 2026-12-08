@@ -1,0 +1,36 @@
+[project]
+name = "warden"
+version = "0.1.0"
+description = "Warden: an inline zero-trust security broker for AI agents (MCP proxy) built for the Sentinel Sandbox"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "sentinel-sandbox",
+    "pyyaml>=6.0",
+    "cryptography>=43",
+]
+
+[project.scripts]
+warden-audit = "warden.audit_cli:main"
+warden-policy = "warden.policy:main"
+
+[tool.uv.sources]
+sentinel-sandbox = { path = "sandbox" }
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "ruff>=0.17.3"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["sandbox"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
