@@ -1,0 +1,17 @@
+SEQ    TIME (UTC)           AGENT             TOOL                    DECISION  RISK  REASON                                                      
+-----  -------------------  ----------------  ----------------------  --------  ----  ------------------------------------------------------------
+0      2026-12-08 17:51:15  warden            log.genesis             ALLOW           audit log started                                           
+1      2026-12-08 17:51:15  warden            policy.reload           ALLOW           loaded policy 2963b62d8a1df722 from policy.yaml             
+2      2026-12-08 17:51:20  unverified        search_documents        BLOCK     100   BLOCK: the caller's token is missing, unknown, expired or b~
+3      2026-12-08 17:51:21  unverified        search_documents        BLOCK     100   BLOCK: the caller's token is missing, unknown, expired or b~
+4      2026-12-08 17:51:21  finance           list_invoices           ALLOW     0     ALLOW: finance agent called list_invoices on finance.invoic~
+5      2026-12-08 17:51:21  cloudops          list_buckets            ALLOW     0     ALLOW: cloudops agent called list_buckets on cloud.buckets ~
+6      2026-12-08 17:51:21  support           get_ticket              ALLOW     0     ALLOW: support agent called get_ticket on support.tickets (~
+7      2026-12-08 17:51:21  cloudops          list_buckets            MONITOR   0     removed instruction-like text from list_buckets output (inj~
+8      2026-12-08 17:51:21  cloudops          create_bucket           STEP_UP   60    STEP_UP: cloudops agent called create_bucket on cloud.bucke~
+9      2026-12-08 17:51:21  cloudops          set_bucket_acl          BLOCK     0     BLOCK: cloudops agent called set_bucket_acl on cloud.bucket~
+10     2026-12-08 17:51:21  hr                get_employee_record     MONITOR   30    MONITOR: hr agent called get_employee_record on hr.records ~
+11     2026-12-08 17:51:22  hr                get_employee_record     MONITOR   30    MONITOR: hr agent called get_employee_record on hr.records ~
+12     2026-12-08 17:51:22  hr                send_email              BLOCK     100   BLOCK: hr agent called send_email on egress.email (Internal~
+
+integrity: OK (13 records, head at seq 12)

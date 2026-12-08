@@ -1,0 +1,4 @@
+warden: loaded policy 2963b62d8a1df722 from policy.yaml
+warden-audit: log /audit/audit.jsonl signing key sha256:3010105fac140cf199b423ff365d1a5ae421e8cae3841c48391c3bf6e4b4ad56
+warden: audit log /audit/audit.jsonl, signing key fingerprint sha256:3010105fac140cf199b423ff365d1a5ae421e8cae3841c48391c3bf6e4b4ad56
+broker            http://0.0.0.0:8200/mcp -> http://host.docker.internal:8100/mcp

@@ -1,0 +1,1 @@
+OK: evidence/bronze/audit/audit.jsonl: 13 records, seq 0..12, chain and signatures valid, head anchored at seq 12; key(s) sha256:3010105fac140cf199b423ff365d1a5ae421e8cae3841c48391c3bf6e4b4ad56 not pinned (pass --pubkey to rule out whole-log replacement)
